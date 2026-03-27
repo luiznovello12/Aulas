@@ -6,13 +6,12 @@ import {
   AppError,
   PaginatedResponse,
 } from '../types';
-import { hashPassword } from '../utils/password';
 import { ERROR_MESSAGES } from '../utils/errorMessages';
 
 const prisma = new PrismaClient();
 
 export class AlunoService {
-  async criar(dto: CreateAlunoDto, adminId: number): Promise<AlunoResponse> {
+  async criar(dto: CreateAlunoDto, _adminId: number): Promise<AlunoResponse> {
     // Validar email único
     const existingAluno = await prisma.aluno.findUnique({
       where: { email: dto.email },
