@@ -1,0 +1,152 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Administrador {
+  id        Int     @id @default(autoincrement())
+  nome      String
+  email     String  @unique
+  senhaHash String  @map("senha_hash")
+  status    String  @default("ativo") // 'ativo', 'inativo'
+  ativo     Boolean @default(true)
+
+  horarioscriados  Horario[]
+  agendamentoscriados Agendamento[]
+  cancelamentosCriados Cancelamento[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("administrador")
+}
+
+model Plano {
+  id           Int     @id @default(autoincrement())
+  nome         String
+  qtdAulas     Int     @map("qtd_aulas")
+  periodoDias  Int     @default(30) @map("periodo_dias")
+  descricao    String?
+  ativo        Boolean @default(true)
+
+  alunos Aluno[]
+  saldos Saldo[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("plano")
+}
+
+model Aluno {
+  id        Int     @id @default(autoincrement())
+  nome      String
+  email     String  @unique
+  contato   String?
+  idPlano   Int     @map("id_plano")
+  ativo     Boolean @default(true)
+
+  plano        Plano         @relation(fields: [idPlano], references: [id])
+  saldos       Saldo[]
+  agendamentos Agendamento[]
+  cancelamentos Cancelamento[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([idPlano])
+  @@map("aluno")
+}
+
+model Saldo {
+  id            Int     @id @default(autoincrement())
+  idAluno       Int     @map("id_aluno")
+  idPlano       Int     @map("id_plano")
+  aulasTotal    Int     @map("aulas_total")
+  aulasUsadas   Int     @default(0) @map("aulas_usadas")
+  periodoInicio DateTime @map("periodo_inicio")
+  periodoFim    DateTime @map("periodo_fim")
+  dataReset     DateTime? @map("data_reset")
+  ativo         Boolean @default(true)
+
+  aluno Aluno @relation(fields: [idAluno], references: [id])
+  plano Plano @relation(fields: [idPlano], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([idAluno, periodoInicio])
+  @@index([idAluno])
+  @@map("saldo")
+}
+
+model Horario {
+  id              Int     @id @default(autoincrement())
+  data            DateTime
+  horaInicio      DateTime @map("hora_inicio")
+  duracaoMinutos  Int     @default(60) @map("duracao_minutos")
+  capacidade      Int
+  ocupacao        Int     @default(0)
+  vagasRestantes  Int     @default(0) @map("vagas_restantes") // calculated
+  ativo           Boolean @default(true)
+  idCriadoPor     Int     @map("id_criado_por")
+
+  criadoPor    Administrador @relation(fields: [idCriadoPor], references: [id])
+  agendamentos Agendamento[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([data, horaInicio])
+  @@index([data])
+  @@index([vagasRestantes])
+  @@map("horario")
+}
+
+model Agendamento {
+  id           Int     @id @default(autoincrement())
+  idAluno      Int     @map("id_aluno")
+  idHorario    Int     @map("id_horario")
+  status       String  @default("agendado") // 'agendado', 'realizado', 'cancelado', 'falta'
+  idCriadoPor  Int     @map("id_criado_por")
+  tipoCriador  String  @default("aluno") @map("tipo_criador") // 'aluno', 'admin'
+  observacoes  String?
+
+  aluno      Aluno           @relation(fields: [idAluno], references: [id])
+  horario    Horario         @relation(fields: [idHorario], references: [id])
+  criadoPor  Administrador   @relation(fields: [idCriadoPor], references: [id])
+  cancelamentos Cancelamento[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([idAluno, idHorario])
+  @@index([status])
+  @@index([idAluno])
+  @@index([idHorario])
+  @@map("agendamento")
+}
+
+model Cancelamento {
+  id               Int     @id @default(autoincrement())
+  idAgendamento    Int     @map("id_agendamento")
+  idAluno          Int     @map("id_aluno")
+  motivo           String?
+  canceladoPor     Int     @map("cancelado_por")
+  tipoCancelador   String  @default("aluno") @map("tipo_cancelador") // 'aluno', 'admin'
+  aulaDesconta     Boolean @default(false) @map("aula_desconta")
+
+  agendamento Agendamento     @relation(fields: [idAgendamento], references: [id])
+  aluno       Aluno           @relation(fields: [idAluno], references: [id])
+  cancelador  Administrador   @relation(fields: [canceladoPor], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([idAluno])
+  @@index([createdAt])
+  @@map("cancelamento")
+}
